@@ -16,6 +16,12 @@ const BatchController = {
 
     batch: [],
 
+    /* ==========================================================
+       BATCH VERWERKING BEZIG
+    ========================================================== */
+
+    isFinishing: false,
+
 
     /* ==========================================================
        PBM TOEVOEGEN AAN BATCH
@@ -286,8 +292,37 @@ const BatchController = {
     /* ==========================================================
        BATCH AFRONDEN
     ========================================================== */
+    /* ==========================================================
+       BATCH AFRONDEN
+       ========================================================== */
 
     async finish() {
+
+        /* ------------------------------------------------------
+           Controle dubbele verwerking
+        ------------------------------------------------------ */
+
+        if (this.isFinishing) {
+
+            console.warn(
+                "Batch wordt al verwerkt."
+            );
+
+            return {
+
+                status: "BUSY",
+
+                message:
+                    "Deze wasbatch wordt al verwerkt."
+
+            };
+
+        }
+
+
+        /* ------------------------------------------------------
+           Controle lege batch
+        ------------------------------------------------------ */
 
         if (
             !this.batch ||
@@ -303,9 +338,27 @@ const BatchController = {
         }
 
 
+        /* ------------------------------------------------------
+           Verwerking vergrendelen
+        ------------------------------------------------------ */
+
+        this.isFinishing = true;
+
+
+        /* ------------------------------------------------------
+           Huidige batch vastleggen
+           
+           We werken met een kopie zodat de batch tijdens
+           de verwerking niet onverwacht kan veranderen.
+        ------------------------------------------------------ */
+
+        const batchToProcess =
+            this.batch.slice();
+
+
         console.log(
             "Batch afronden:",
-            this.batch
+            batchToProcess
         );
 
 
@@ -313,11 +366,11 @@ const BatchController = {
 
             /* --------------------------------------------------
                Batch naar API
-            -------------------------------------------------- */
+               -------------------------------------------------- */
 
             const result =
                 await API.processBatch(
-                    this.batch
+                    batchToProcess
                 );
 
 
@@ -329,7 +382,7 @@ const BatchController = {
 
             /* --------------------------------------------------
                Controle backend resultaat
-            -------------------------------------------------- */
+               -------------------------------------------------- */
 
             if (!result) {
 
@@ -364,8 +417,21 @@ const BatchController = {
 
 
             /* --------------------------------------------------
-               Succes
-            -------------------------------------------------- */
+               SUCCES
+               -------------------------------------------------- */
+
+            console.log(
+                "Batch succesvol verwerkt."
+            );
+
+
+            /*
+             * Alleen na succesvolle verwerking
+             * de lokale batch leegmaken.
+             */
+
+            this.clear();
+
 
             return {
 
@@ -395,6 +461,11 @@ const BatchController = {
             );
 
 
+            /*
+             * Bij een fout blijft de batch behouden.
+             * De gebruiker kan dus opnieuw proberen.
+             */
+
             return {
 
                 status: "ERROR",
@@ -404,6 +475,15 @@ const BatchController = {
                     "Batchverwerking mislukt."
 
             };
+
+        }
+        finally {
+
+            /*
+             * Vergrendeling altijd vrijgeven.
+             */
+
+            this.isFinishing = false;
 
         }
 
